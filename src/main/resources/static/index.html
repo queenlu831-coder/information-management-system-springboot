@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>部门管理系统</title>
+    <!-- 引入样式 -->
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f7fa;
+            font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+        }
+        .header {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        h2 {
+            margin: 0;
+            color: #409EFF;
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="container">
+        <div class="header">
+            <h2>部门管理</h2>
+            <el-button type="primary" @click="fetchData">刷新数据</el-button>
+        </div>
+
+        <el-table :data="deptList" border style="width: 100%" v-loading="loading">
+            <el-table-column prop="id" label="ID" width="100" align="center"></el-table-column>
+            <el-table-column prop="name" label="部门名称" align="center"></el-table-column>
+            <el-table-column prop="createTime" label="创建时间" align="center">
+                <template #default="scope">
+                    {{ formatTime(scope.row.createTime) }}
+                </template>
+            </el-table-column>
+            <el-table-column prop="updateTime" label="修改时间" align="center">
+                <template #default="scope">
+                    {{ formatTime(scope.row.updateTime) }}
+                </template>
+            </el-table-column>
+            <el-table-column label="操作" width="120" align="center">
+                <template #default="scope">
+                    <el-button type="danger" size="small" @click="deleteDept(scope.row)">删除</el-button>
+                </template>
+            </el-table-column>
+        </el-table>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted } = Vue;
+        const { ElMessage, ElMessageBox } = ElementPlus;
+
+        const app = createApp({
+            setup() {
+                const deptList = ref([]);
+                const loading = ref(false);
+
+                const fetchData = async () => {
+                    loading.value = true;
+                    try {
+                        const response = await axios.get('/depts');
+                        const result = response.data;
+                        if (result.code === 1) {
+                            deptList.value = result.data;
+                        } else {
+                            ElMessage.error(result.msg || '获取数据失败');
+                        }
+                    } catch (error) {
+                        console.error('API Error:', error);
+                        ElMessage.error('网络错误或服务器异常');
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const formatTime = (timeStr) => {
+                    if (!timeStr) return '-';
+                    // Spring Boot LocalDateTime 序列化出来的通常是数组或者字符串
+                    // 如果是字符串，简单的格式化一下
+                    const date = new Date(timeStr);
+                    return date.toLocaleString();
+                };
+
+                const deleteDept = async (dept) => {
+                    try {
+                        await ElMessageBox.confirm(`确定删除“${dept.name}”吗？`, '删除部门', {
+                            confirmButtonText: '删除',
+                            cancelButtonText: '取消',
+                            type: 'warning'
+                        });
+
+                        const response = await axios.delete('/depts', { params: { id: dept.id } });
+                        const result = response.data;
+                        if (result.code === 1) {
+                            ElMessage.success(result.msg || '删除成功');
+                            await fetchData();
+                        } else {
+                            ElMessage.error(result.msg || '删除失败');
+                        }
+                    } catch (error) {
+                        if (error !== 'cancel' && error !== 'close') {
+                            console.error('Delete API Error:', error);
+                            ElMessage.error('删除失败，请稍后重试');
+                        }
+                    }
+                };
+
+                onMounted(() => {
+                    fetchData();
+                });
+
+                return {
+                    deptList,
+                    loading,
+                    fetchData,
+                    formatTime,
+                    deleteDept
+                };
+            }
+        });
+
+        app.use(ElementPlus);
+        app.mount('#app');
+    </script>
+</body>
+</html>
